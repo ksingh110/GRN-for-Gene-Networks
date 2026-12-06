@@ -1,0 +1,25 @@
+model network  Gene0 = 26.75;  Gene1 = 9.21;  Gene2 = 5.78;  Gene3 = 29.64;  Gene4 = 2.08;  Gene6 = 20.29;  Gene7 = 20.44;  Gene8 = 4.47;  Gene10 = 29.39;  Gene11 = 8.98;  Gene12 = 0.76;  Gene13 = 7.89;  J_Gene0_synth: -> Gene0; 0.44*(0.06*0.62*Gene11^1.84*Gene12^2.83)/(1 + 0.06*Gene11^1.84 + 0.62*Gene12^2.83 + 0.06*0.62*Gene11^1.84*Gene12^2.83);
+  J_Gene0_deg: Gene0 -> ; 0.15*Gene0;
+  J_Gene1_synth: -> Gene1; (0.73*Gene11^7.26)/(0.1 + Gene11^7.26) + (0.69*Gene4^2.96)/(0.19 + Gene4^2.96);
+  J_Gene1_deg: Gene1 -> ; 0.36*Gene1;
+  J_Gene2_synth: -> Gene2; (0.98)/(0.04 + Gene12^5.35) + (0.07*Gene10^6.18)/(0.15 + Gene10^6.18);
+  J_Gene2_deg: Gene2 -> ; 0.67*Gene2;
+  J_Gene3_synth: -> Gene3; (0.44*Gene10^4.53)/(0.93 + Gene10^4.53) + (0.91)/(0.13 + Gene0^2.63);
+  J_Gene3_deg: Gene3 -> ; 0.94*Gene3;
+  J_Gene4_synth: -> Gene4; (0.8)/(0.22 + Gene3^6.48) + (0.89*Gene0^0.68)/(0.15 + Gene0^0.68);
+  J_Gene4_deg: Gene4 -> ; 0.96*Gene4;
+  J_Gene6_synth: -> Gene6; (0.8)/(0.32 + Gene11^5.56) + (0.03)/(0.99 + Gene0^3.57);
+  J_Gene6_deg: Gene6 -> ; 0.4*Gene6;
+  J_Gene7_synth: -> Gene7; 0.54*(0.89*Gene2^3.94 + 0.57*Gene3^7.37)/(1 + 0.89*Gene2^3.94 + 0.57*Gene3^7.37 + 0.3*Gene2^3.94*Gene3^7.37);
+  J_Gene7_deg: Gene7 -> ; 0.18*Gene7;
+  J_Gene8_synth: -> Gene8; 0.75*(1 + 0.59*Gene2^1.77*Gene1^4.45)/(1 + 0.59*Gene2^1.77 + 0.93*Gene1^4.45 + 0.49*Gene2^1.77*Gene1^4.45);
+  J_Gene8_deg: Gene8 -> ; 0.57*Gene8;
+  J_Gene10_synth: -> Gene10; 0.92*(1)/(1 + 0.21*Gene1^0.23 + 0.2*Gene11^6.75 + 0.94*Gene1^0.23*Gene11^6.75);
+  J_Gene10_deg: Gene10 -> ; 0.65*Gene10;
+  J_Gene11_synth: -> Gene11; 1.0*(0.49*0.73*Gene0^0.69*Gene4^3.46)/(1 + 0.49*Gene0^0.69 + 0.73*Gene4^3.46 + 0.49*0.73*Gene0^0.69*Gene4^3.46);
+  J_Gene11_deg: Gene11 -> ; 0.12*Gene11;
+  J_Gene12_synth: -> Gene12; 0.86*(1)/(1 + 0.08*Gene6^2.9 + 0.49*Gene13^5.39 + 0.58*Gene6^2.9*Gene13^5.39);
+  J_Gene12_deg: Gene12 -> ; 0.68*Gene12;
+  J_Gene13_synth: -> Gene13; (0.36*Gene12^4.89)/(0.44 + Gene12^4.89) + (0.68)/(0.03 + Gene8^7.76);
+  J_Gene13_deg: Gene13 -> ; 0.52*Gene13;
+end

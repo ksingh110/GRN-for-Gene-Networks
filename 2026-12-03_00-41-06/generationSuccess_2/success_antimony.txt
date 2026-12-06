@@ -1,0 +1,11 @@
+model network  Gene0 = 12.86;  Gene1 = 0.17;  Gene2 = 13.48;  Gene3 = 0.25;  Gene4 = 25.89;  J_Gene0_synth: -> Gene0; (0.46)/(0.04 + Gene3^5.7) + (0.83)/(0.16 + Gene3^4.06);
+  J_Gene0_deg: Gene0 -> ; 0.54*Gene0;
+  J_Gene1_synth: -> Gene1; (0.49)/(0.44 + Gene4^2.23) + (0.46*Gene3^4.74)/(0.68 + Gene3^4.74);
+  J_Gene1_deg: Gene1 -> ; 0.14*Gene1;
+  J_Gene2_synth: -> Gene2; (0.75*Gene1^5.99)/(0.29 + Gene1^5.99) + (0.94*Gene1^4.68)/(0.22 + Gene1^4.68);
+  J_Gene2_deg: Gene2 -> ; 0.47*Gene2;
+  J_Gene3_synth: -> Gene3; (0.25)/(0.12 + Gene2^7.49) + (0.41*Gene1^1.55)/(0.77 + Gene1^1.55);
+  J_Gene3_deg: Gene3 -> ; 0.77*Gene3;
+  J_Gene4_synth: -> Gene4; (0.88)/(0.2 + Gene3^3.8) + (0.79)/(0.62 + Gene3^1.84);
+  J_Gene4_deg: Gene4 -> ; 0.12*Gene4;
+end

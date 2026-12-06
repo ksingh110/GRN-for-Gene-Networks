@@ -1,0 +1,23 @@
+model network  Gene1 = 6.42;  Gene2 = 14.95;  Gene3 = 15.95;  Gene4 = 0.38;  Gene5 = 1.42;  Gene7 = 15.04;  Gene8 = 3.51;  Gene9 = 25.69;  Gene10 = 28.08;  Gene11 = 19.53;  Gene12 = 23.44;  J_Gene1_synth: -> Gene1; 0.29*(1 + 0.81*Gene7^1.96*Gene10^3.9)/(1 + 0.81*Gene7^1.96 + 0.57*Gene10^3.9 + 0.46*Gene7^1.96*Gene10^3.9);
+  J_Gene1_deg: Gene1 -> ; 0.95*Gene1;
+  J_Gene2_synth: -> Gene2; 0.89*(1 + 0.51*Gene5^6.41 + 0.46*Gene1^7.07)/(1 + 0.51*Gene5^6.41 + 0.46*Gene1^7.07 + 0.63*Gene5^6.41*Gene1^7.07);
+  J_Gene2_deg: Gene2 -> ; 0.54*Gene2;
+  J_Gene3_synth: -> Gene3; (0.07)/(0.08 + Gene10^6.76) + (0.05*Gene7^7.62)/(0.56 + Gene7^7.62);
+  J_Gene3_deg: Gene3 -> ; 0.37*Gene3;
+  J_Gene4_synth: -> Gene4; 0.8*(0.5*0.91*Gene12^7.75*Gene5^7.37)/(1 + 0.5*Gene12^7.75 + 0.91*Gene5^7.37 + 0.5*0.91*Gene12^7.75*Gene5^7.37);
+  J_Gene4_deg: Gene4 -> ; 0.41*Gene4;
+  J_Gene5_synth: -> Gene5; 0.77*(1 + 0.82*Gene12^6.84 + 0.93*Gene11^6.8)/(1 + 0.82*Gene12^6.84 + 0.93*Gene11^6.8 + 0.52*Gene12^6.84*Gene11^6.8);
+  J_Gene5_deg: Gene5 -> ; 0.45*Gene5;
+  J_Gene7_synth: -> Gene7; (0.8*Gene9^0.11)/(0.29 + Gene9^0.11) + (0.3)/(0.14 + Gene3^1.14);
+  J_Gene7_deg: Gene7 -> ; 0.94*Gene7;
+  J_Gene8_synth: -> Gene8; (0.55)/(0.05 + Gene4^7.94) + (1.0)/(0.12 + Gene5^7.53);
+  J_Gene8_deg: Gene8 -> ; 0.57*Gene8;
+  J_Gene9_synth: -> Gene9; 0.59*(1)/(1 + 0.55*Gene8^7.89 + 0.25*Gene12^7.82 + 0.75*Gene8^7.89*Gene12^7.82);
+  J_Gene9_deg: Gene9 -> ; 0.98*Gene9;
+  J_Gene10_synth: -> Gene10; 0.79*(0.35*0.51*Gene8^6.6*Gene4^5.03)/(1 + 0.35*Gene8^6.6 + 0.51*Gene4^5.03 + 0.35*0.51*Gene8^6.6*Gene4^5.03);
+  J_Gene10_deg: Gene10 -> ; 0.22*Gene10;
+  J_Gene11_synth: -> Gene11; (0.61)/(0.75 + Gene3^1.38) + (0.96*Gene4^2.81)/(0.91 + Gene4^2.81);
+  J_Gene11_deg: Gene11 -> ; 0.61*Gene11;
+  J_Gene12_synth: -> Gene12; (0.79)/(0.47 + Gene7^4.56) + (0.03*Gene7^3.52)/(0.5 + Gene7^3.52);
+  J_Gene12_deg: Gene12 -> ; 0.31*Gene12;
+end
