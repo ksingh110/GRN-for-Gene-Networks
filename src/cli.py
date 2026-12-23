@@ -30,7 +30,7 @@ from visualize import visualize_network, saveAntimony
 from randomNetwork import prune_unconnected_genes
 
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(BASE_DIR)
 
@@ -67,6 +67,8 @@ DEFAULTS = {
     "trials": None,
     "target": 100.0,
     "target_pattern": "OSCILLATOR",
+    "random_target_min": 0.0,
+    "random_target_max": 100.0,
     "exclude_logic_gates": [],
     "logic_gates": list(ALL_LOGIC_GATES),
     "max_generations": 500,
@@ -137,6 +139,8 @@ def load_config(path):
         "target_pattern",
         cfg["target_pattern"],
     ).strip().upper()
+    cfg["random_target_min"] = section.getfloat("random_target_min", cfg["random_target_min"])
+    cfg["random_target_max"] = section.getfloat("random_target_max", cfg["random_target_max"])
 
     cfg["exclude_logic_gates"] = parse_logic_gates(
         section.get("exclude_logic_gates", "NONE")
@@ -353,6 +357,8 @@ def build_parser():
         default=None,
         help="Target pattern",
     )
+    parser.add_argument("--random-target-min", type=float, default=None, help="Lower bound for RANDOM target")
+    parser.add_argument("--random-target-max", type=float, default=None, help="Upper bound for RANDOM target")
 
     parser.add_argument(
         "--exclude-logic-gates",
@@ -482,6 +488,10 @@ def apply_command_line_arguments(cfg, args):
 
     if args.target_pattern is not None:
         cfg["target_pattern"] = args.target_pattern
+    if args.random_target_min is not None:
+        cfg["random_target_min"] = args.random_target_min
+    if args.random_target_max is not None:
+        cfg["random_target_max"] = args.random_target_max
 
     if args.exclude_logic_gates is not None:
         cfg["exclude_logic_gates"] = parse_logic_gates(args.exclude_logic_gates)
@@ -650,6 +660,8 @@ MENU_ITEMS = [
     ("Refine successful networks", "refine", "bool"),
     ("Refine-only seed path", "refine_seed_path", "str"),
     ("Target pattern", "target_pattern", "target_pattern"),
+    ("Random target minimum", "random_target_min", "float"),
+    ("Random target maximum", "random_target_max", "float"),
     ("Excluded logic gates", "exclude_logic_gates", "logic_gates"),
     ("Run mode (successes/trials)", "_run_mode", "str"),
     (
@@ -840,7 +852,8 @@ def validate_config(cfg):
         raise ValueError(
             "mode must be evolve or refine_only"
         )
-
+    if not 0 <= cfg["random_target_min"] <= cfg["random_target_max"] < float("inf"):
+        raise ValueError("random target bounds must be non-negative, finite, and min must not exceed max")
     if cfg["target_pattern"] not in {
         "OSCILLATOR",
         "SWITCH",
@@ -887,7 +900,7 @@ def validate_config(cfg):
     return cfg
 
 
-def get_target_pattern(pattern_name):
+def get_target_pattern(pattern_name, random_target_min=0.0, random_target_max=100.0):
     pattern_name = pattern_name.upper()
 
     if pattern_name == "OSCILLATOR":
@@ -899,7 +912,9 @@ def get_target_pattern(pattern_name):
     if pattern_name == "DIP":
         return DIP
     if pattern_name == "RANDOM":
-        return [random.uniform(0, 100) for _ in OSCILLATOR]
+        if not 0 <= random_target_min <= random_target_max < float("inf"):
+            raise ValueError("random target bounds must be non-negative, finite, and min must not exceed max")
+        return [random.uniform(random_target_min, random_target_max) for _ in OSCILLATOR]
     raise ValueError(
         f"Unknown target pattern: {pattern_name}"
     )
@@ -1387,7 +1402,9 @@ def main():
 
 
     target_pattern = get_target_pattern(
-        cfg["target_pattern"]
+        cfg["target_pattern"],
+        cfg["random_target_min"],
+        cfg["random_target_max"],
     )
 
     print_configuration(
