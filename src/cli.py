@@ -149,11 +149,11 @@ def load_config(path):
     if cfg["target_pattern"] not in {
         "OSCILLATOR",
         "SWITCH",
-        "DIP",
+        "DIP", "RANDOM",
     }:
         raise ValueError(
             "target_pattern must be "
-            "OSCILLATOR, SWITCH, or DIP"
+            "OSCILLATOR, SWITCH, DIP, or RANDOM"
         )
 
     cfg["max_generations"] = section.getint(
@@ -349,7 +349,7 @@ def build_parser():
     parser.add_argument(
         "--target-pattern",
         type=str.upper,
-        choices=["OSCILLATOR", "SWITCH", "DIP"],
+        choices=["OSCILLATOR", "SWITCH", "DIP", "RANDOM"],
         default=None,
         help="Target pattern",
     )
@@ -621,9 +621,9 @@ def prompt_target_pattern(label, default):
     if raw == "":
         return default
 
-    if raw not in {"OSCILLATOR", "SWITCH", "DIP"}:
+    if raw not in {"OSCILLATOR", "SWITCH", "DIP", "RANDOM"}:
         print(
-            "  Pattern must be OSCILLATOR, SWITCH, or DIP. "
+            "  Pattern must be OSCILLATOR, SWITCH, DIP, or RANDOM. "
             f"Keeping {default}."
         )
         return default
@@ -844,10 +844,10 @@ def validate_config(cfg):
     if cfg["target_pattern"] not in {
         "OSCILLATOR",
         "SWITCH",
-        "DIP",
+        "DIP", "RANDOM",
     }:
         raise ValueError(
-            "target_pattern must be OSCILLATOR, SWITCH, or DIP"
+            "target_pattern must be OSCILLATOR, SWITCH, DIP, or RANDOM"
         )
 
     if cfg["workers"] < 1:
@@ -898,7 +898,8 @@ def get_target_pattern(pattern_name):
 
     if pattern_name == "DIP":
         return DIP
-
+    if pattern_name == "RANDOM":
+        return [random.uniform(0, 100) for _ in OSCILLATOR]
     raise ValueError(
         f"Unknown target pattern: {pattern_name}"
     )
