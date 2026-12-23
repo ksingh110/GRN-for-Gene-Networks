@@ -30,7 +30,7 @@ from visualize import visualize_network, saveAntimony
 from randomNetwork import prune_unconnected_genes
 
 
-VERSION = "0.3.0"
+VERSION = "1.0.0"
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(BASE_DIR)
 
