@@ -1,55 +1,69 @@
-    
-import numpy as np
+import argparse
+import json
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 
-def visualize_objective_figures():
-    time = np.linspace(0, 50, 1000)
+CONDITIONS = [
+    ("all_gates", "All Logic Gates"),
+    ("no_and", "Exclude AND"),
+    ("no_eq", "Exclude EQ"),
+    ("no_nor", "Exclude NOR"),
+    ("no_or", "Exclude OR"),
+    ("no_xor", "Exclude XOR"),
+    ("no_logic_gates", "Single-Input Only"),
+]
 
-    midpoint = (30 + 5) / 2
-    amplitude = (30 - 5) / 2
-    oscillator = midpoint - amplitude * np.cos(
-        2 * np.pi * time / 10
-    )
 
-    # Smooth switch from 5 to 30 around t = 25
-    switch = 5 + 25 / (1 + np.exp(-0.8 * (time - 25)))
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("input_dir", nargs="?", type=Path, default=Path("validation_runs"))
+    parser.add_argument("--output", type=Path, default=Path("figures/figure_4.png"))
+    args = parser.parse_args()
 
-    # Smooth dip from 30 to 5 and back to 30
-    dip = 30 - 25 * np.exp(
-        -((time - 25) ** 2) / (2 * 5 ** 2)
-    )
+    fig, ax = plt.subplots(figsize=(7.2, 3.65), layout="constrained")
+    positions = list(range(len(CONDITIONS)))
+    largest = 0
+    for batch, label, offset, shade in (
+        ("validation", "Batch 1", -0.17, "#303030"),
+        ("validation_2", "Batch 2", 0.17, "#bdbdbd"),
+    ):
+        counts = []
+        for directory, _ in CONDITIONS:
+            path = args.input_dir / batch / directory / "success_summary.json"
+            try:
+                rows = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as error:
+                parser.error(f"{path}: {error}")
+            if not isinstance(rows, list):
+                parser.error(f"{path}: expected a list of successful trials")
+            counts.append(len(rows))
 
-    targets = {
-        "Oscillator": oscillator,
-        "Switch": switch,
-        "Dip": dip
-    }
+        bars = ax.barh(
+            [pos + offset for pos in positions], counts, height=0.29,
+            color=shade, edgecolor="#303030", linewidth=0.5, label=label,
+        )
+        ax.bar_label(bars, padding=4, fontsize=9)
+        largest = max(largest, max(counts))
+        print(f"{label}: {counts}")
 
-    fig, axes = plt.subplots(
-        1, 3,
-        figsize=(15,6),
-        sharex=True,
-        sharey=True
-    )
+    ax.set_yticks(positions, [label for _, label in CONDITIONS])
+    ax.invert_yaxis()
+    ax.set_xlim(0, max(10, largest * 1.12))
+    ax.set_xlabel("Successful Oscillator Networks")
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.set_axisbelow(True)
+    ax.grid(axis="x", color="#e4e4e4")
+    ax.legend(loc="upper right", ncols=2, frameon=False)
 
-    for ax, (name, values) in zip(axes, targets.items()):
-        ax.plot(time, values, color="#000000", linewidth=2.5)
-        ax.set_title(name)
-        ax.set_xlabel("Time")
-        ax.set_xlim(0, 50)
-        ax.set_ylim(0, 35)
-        ax.grid(alpha=0.2)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(args.output, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved to {args.output.resolve()}")
 
-    axes[0].set_ylabel("Target protein concentration")
-
-    plt.tight_layout()
-    plt.savefig(
-        "figures/figure_4.png",
-        dpi=300,
-        bbox_inches="tight"
-    )
-    plt.show()
 
 if __name__ == "__main__":
-    visualize_objective_figures()
+    main()
