@@ -5,7 +5,8 @@ import random
 import time
 
 from fastsimulate import simulate_network
-from mutateGenerationFurther import apply_mutation
+from mutateGenerationFurther import MOVE_DAMAGE, apply_mutation
+from mutationWeights import AdaptiveMutationWeights
 from randomNetwork import prune_unconnected_genes
 
 def compute_refinement_fitness(
@@ -205,6 +206,7 @@ def generate_refinement_children(
     target_pattern,
     mp_pool=None,
     logic_gates=None,
+    mutation_weights=None,
 ):
     def fitness_of(entry):
         score = entry["fitness"]["score"]
@@ -215,6 +217,8 @@ def generate_refinement_children(
         return score
 
     prepared = []
+
+    credit = []
 
     for offset in range(number_of_children):
         parent_a, parent_b = random.sample(
@@ -239,7 +243,18 @@ def generate_refinement_children(
             "y0": parent["y0"],
         }
 
-        child = apply_mutation(genome, logic_gates)
+        if mutation_weights is None:
+            child = apply_mutation(genome, logic_gates)
+        else:
+            child, move = apply_mutation(
+                genome,
+                logic_gates,
+                mutation_weights=mutation_weights,
+                return_move=True,
+            )
+            credit.append(
+                (move, fitness_of(parent))
+            )
 
         prepared.append(
             (
@@ -250,20 +265,33 @@ def generate_refinement_children(
         )
 
     if mp_pool is not None:
-        return mp_pool.starmap(
+        children = mp_pool.starmap(
             score_refinement_entry,
             prepared,
         )
+    else:
+        children = [
+            score_refinement_entry(
+                network,
+                entry_id,
+                pattern,
+            )
+            for network, entry_id, pattern
+            in prepared
+        ]
 
-    return [
-        score_refinement_entry(
-            network,
-            entry_id,
-            pattern,
-        )
-        for network, entry_id, pattern
-        in prepared
-    ]
+    if mutation_weights is not None:
+        for (move, parent_score), child in zip(
+            credit,
+            children,
+        ):
+            mutation_weights.record(
+                move,
+                parent_score,
+                child["fitness"]["score"],
+            )
+
+    return children
 
 
 def create_refinement_generation(
@@ -273,6 +301,7 @@ def create_refinement_generation(
     target_pattern,
     mp_pool=None,
     logic_gates=None,
+    mutation_weights=None,
 ):
     elites = compute_refinement_elites(
         generation["networks"],
@@ -295,7 +324,13 @@ def create_refinement_generation(
         target_pattern=target_pattern,
         mp_pool=mp_pool,
         logic_gates=logic_gates,
+        mutation_weights=mutation_weights,
     )
+
+    if mutation_weights is not None:
+        mutation_weights.update(
+            generation_number=generation_number + 1,
+        )
 
     next_generation = (
         elite_clones + children
@@ -394,8 +429,19 @@ def run_refinement(
     print_every=20,
     silent=False,
     logic_gates=None,
+    mutation_weight_optimization=False,
+    start_weights=None,
 ):
     random.seed(random_seed)
+
+    mutation_weights = (
+        AdaptiveMutationWeights(
+            MOVE_DAMAGE,
+            start_weights=start_weights,
+        )
+        if mutation_weight_optimization
+        else None
+    )
 
     if logic_gates is not None:
         disallowed_gates = sorted({
@@ -442,6 +488,7 @@ def run_refinement(
             target_pattern,
             mp_pool=pool,
             logic_gates=logic_gates,
+            mutation_weights=mutation_weights,
         )
 
         new_best = (
@@ -484,6 +531,9 @@ def run_refinement(
         time.perf_counter() - start_time
     )
 
+    if mutation_weights is not None and not silent:
+        print(mutation_weights.format_summary())
+
     best_network = {
         **data["networks"][0],
         **prune_unconnected_genes(data["networks"][0]),
@@ -502,4 +552,9 @@ def run_refinement(
         ]["network_size"],
         "best_network": best_network,
         "generation": data,
+        "mutation_weights": (
+            mutation_weights.summary()
+            if mutation_weights is not None
+            else None
+        ),
     }

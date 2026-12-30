@@ -117,7 +117,12 @@ def mutate_degradation(degradation_rates, genes):
     degradation_rates[gene] = round(random.uniform(0.05, 1.0), 2)
 
 
-def apply_mutation(network, logic_gates=None):
+def apply_mutation(
+    network,
+    logic_gates=None,
+    mutation_weights=None,
+    return_move=False,
+):
     net = copy.deepcopy(network)
     genes = net["genes"]
     edges = net["edges"]
@@ -127,7 +132,12 @@ def apply_mutation(network, logic_gates=None):
     possible_mutations = ["add_edge", "mutate_degradation"]
     if edges:
         possible_mutations += ["remove_edge", "randomize_param", "change_law"]
-    weights = [(1.0 / MOVE_DAMAGE[m]) for m in possible_mutations]
+
+    if mutation_weights is None:
+        weights = [(1.0 / MOVE_DAMAGE[m]) for m in possible_mutations]
+    else:
+        weights = mutation_weights.weights_for(possible_mutations)
+
     mutation = random.choices(possible_mutations, weights=weights, k=1)[0]
 
     if mutation == "mutate_degradation":
@@ -159,5 +169,8 @@ def apply_mutation(network, logic_gates=None):
 
     elif mutation == "change_law":
         mutate_law(random.choice(edges), edges, genes, logic_gates)
+
+    if return_move:
+        return net, mutation
 
     return net
