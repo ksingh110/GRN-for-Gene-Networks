@@ -1411,7 +1411,8 @@ def main():
         cfg,
         args.config,
     )
-
+    if cfg["target_pattern"].upper() == "RANDOM":
+        print("RANDOM OBJECTIVE TARGET PATTERN:", target_pattern, flush=True)
     pool = mp.Pool(
         processes=cfg["workers"]
     )
