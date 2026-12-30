@@ -1,3 +1,4 @@
+"""Draw a compact, publication-ready diagram from a saved GRN result."""
 import argparse
 import json
 from pathlib import Path
@@ -5,65 +6,96 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import networkx as nx
 
 
-CONDITIONS = [
-    ("all_gates", "All Logic Gates"),
-    ("no_and", "Exclude AND"),
-    ("no_eq", "Exclude EQ"),
-    ("no_nor", "Exclude NOR"),
-    ("no_or", "Exclude OR"),
-    ("no_xor", "Exclude XOR"),
-    ("no_logic_gates", "Single-Input Only"),
-]
+def diagram_network(input_path, output_path):
+    net = json.loads(Path(input_path).read_text(encoding="utf-8"))["best_network"]
+    graph = nx.MultiDiGraph()
+    genes = net["genes"]
+    graph.add_nodes_from(genes)
+    gates = {}
 
+    for i, edge in enumerate(net["edges"]):
+        source = edge["regulator"]
+        other = edge.get("regulator2")
+        target = edge["target"]
+        law = edge["rate_law"]
+        if other is None:
+            repression = any(word in law.lower() for word in ("repress", "inhibit", "negative"))
+            graph.add_edge(source, target, kind="repression" if repression else "activation")
+        else:
+            gate = f"logic_gate_{i}"
+            gates[gate] = law
+            graph.add_edge(source, gate, kind="input")
+            graph.add_edge(other, gate, kind="input")
+            graph.add_edge(gate, target, kind="output")
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("input_dir", nargs="?", type=Path, default=Path("validation_runs"))
-    parser.add_argument("--output", type=Path, default=Path("figures/figure_4.png"))
-    args = parser.parse_args()
-
-    fig, ax = plt.subplots(figsize=(7.2, 3.65), layout="constrained")
-    positions = list(range(len(CONDITIONS)))
-    largest = 0
-    for batch, label, offset, shade in (
-        ("validation", "Batch 1", -0.17, "#303030"),
-        ("validation_2", "Batch 2", 0.17, "#bdbdbd"),
-    ):
-        counts = []
-        for directory, _ in CONDITIONS:
-            path = args.input_dir / batch / directory / "success_summary.json"
-            try:
-                rows = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, ValueError) as error:
-                parser.error(f"{path}: {error}")
-            if not isinstance(rows, list):
-                parser.error(f"{path}: expected a list of successful trials")
-            counts.append(len(rows))
-
-        bars = ax.barh(
-            [pos + offset for pos in positions], counts, height=0.29,
-            color=shade, edgecolor="#303030", linewidth=0.5, label=label,
+    positions = nx.circular_layout(genes)
+    if gates:
+        # Keep the gene ring fixed while arranging the gate diamonds inside it.
+        positions = nx.spring_layout(
+            graph, pos=positions, fixed=genes, seed=42, iterations=250,
         )
-        ax.bar_label(bars, padding=4, fontsize=9)
-        largest = max(largest, max(counts))
-        print(f"{label}: {counts}")
+        for gate in gates:
+            x, y = positions[gate]
+            radius = (x * x + y * y) ** 0.5
+            if radius > 0.72:
+                positions[gate] *= 0.72 / radius
 
-    ax.set_yticks(positions, [label for _, label in CONDITIONS])
-    ax.invert_yaxis()
-    ax.set_xlim(0, max(10, largest * 1.12))
-    ax.set_xlabel("Successful Oscillator Networks")
-    ax.spines[["top", "right"]].set_visible(False)
-    ax.set_axisbelow(True)
-    ax.grid(axis="x", color="#e4e4e4")
-    ax.legend(loc="upper right", ncols=2, frameon=False)
+    fig, ax = plt.subplots(figsize=(4.6, 4.6), facecolor="white")
+    ax.set_facecolor("white")
+    ax.set_aspect("equal", adjustable="box")
+    ax.set(xlim=(-1.25, 1.25), ylim=(-1.25, 1.25))
 
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(args.output, dpi=300, bbox_inches="tight")
+    for source, target in dict.fromkeys(graph.edges()):
+        edges = list(graph[source][target].items())
+        reciprocal = source != target and graph.has_edge(target, source)
+        for index, (key, attributes) in enumerate(edges):
+            radius = (index - (len(edges) - 1) / 2) * 0.28
+            if reciprocal:
+                radius = 0.17 + index * 0.22
+
+            kind = attributes["kind"]
+            nx.draw_networkx_edges(
+                graph, positions, ax=ax, edgelist=[(source, target, key)],
+                node_size=680, min_source_margin=14, min_target_margin=15,
+                edge_color="#707070" if kind == "input" else "#242424",
+                style="dashed" if kind == "input" else "solid",
+                width=1.05, arrows=True, arrowsize=11,
+                arrowstyle="-[,widthB=0.42,lengthB=0" if kind == "repression" else "-|>",
+                connectionstyle=f"arc3,rad={radius}",
+            )
+
+    nx.draw_networkx_nodes(
+        graph, positions, ax=ax, nodelist=genes, node_size=680,
+        node_color="#ededed", edgecolors="#333333", linewidths=0.9,
+    )
+    nx.draw_networkx_labels(
+        graph, positions, ax=ax, labels={gene: gene for gene in genes},
+        font_size=8, font_color="#171717",
+    )
+    if gates:
+        nx.draw_networkx_nodes(
+            graph, positions, ax=ax, nodelist=list(gates), node_size=400,
+            node_shape="D", node_color="white", edgecolors="#333333", linewidths=0.9,
+        )
+        nx.draw_networkx_labels(
+            graph, positions, ax=ax, labels=gates, font_size=7, font_color="#171717",
+        )
+
+    ax.set_axis_off()
+    fig.subplots_adjust(left=0.015, right=0.985, top=0.98, bottom=0.025)
+    output = Path(output_path)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output, dpi=300, bbox_inches="tight", pad_inches=0.07, facecolor="white")
     plt.close(fig)
-    print(f"Saved to {args.output.resolve()}")
+    print(f"Saved to {output.resolve()}")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("input", nargs="?", default="/Users/krishaysingh/Documents/GeneNetworkAlgorithm/validation_runs/validation/all_gates/generationSuccess_6/success.json")
+    parser.add_argument("output", nargs="?", default="figures/figure_4a")
+    args = parser.parse_args()
+    diagram_network(args.input, args.output)

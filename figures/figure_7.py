@@ -17,7 +17,7 @@ def main():
             Path("cpu_core_experiment"),
         ),
     )
-    parser.add_argument("--output", type=Path, default=Path("figures/figure_8.png"))
+    parser.add_argument("--output", type=Path, default=Path("figures/figure_7.png"))
     args = parser.parse_args()
 
     workers = [1, 2, 4, 6, 8]

@@ -1,101 +1,114 @@
-"""Draw a compact, publication-ready diagram from a saved GRN result."""
-import argparse
 import json
-from pathlib import Path
-
-import matplotlib
-matplotlib.use("Agg")
+import tellurium as te
 import matplotlib.pyplot as plt
-import networkx as nx
+from collections import defaultdict
+from pathlib import Path
+# oscillator pattern: TARGET_PATTERN = [5.0, 30.0, 5.0, 30.0, 5.0, 30.0, 5.0, 30.0, 5.0, 30.0]
+TARGET_PATTERN = [5.0, 5.0, 5.0, 5.0, 5.0, 30.0, 30.0, 30.0, 30.0, 30.0]
 
 
-def diagram_network(input_path, output_path):
-    net = json.loads(Path(input_path).read_text(encoding="utf-8"))["best_network"]
-    graph = nx.MultiDiGraph()
-    genes = net["genes"]
-    graph.add_nodes_from(genes)
-    gates = {}
+def build_rate_term(e):
+    law = e["rate_law"]
+    if law == "activation":
+        S, Vf, Ks, n = e["regulator"], e["Vf"], e["Ks"], e["n"]
+        return f"({Vf}*{S}^{n})/({Ks} + {S}^{n})"
+    if law == "inhibition":
+        S, Vf, Ks, n = e["regulator"], e["Vf"], e["Ks"], e["n"]
+        return f"({Vf})/({Ks} + {S}^{n})"
+    A, B = e["regulator"], e["regulator2"]
+    Vf, K1, K2, K3 = e["Vf"], e["K1"], e["K2"], e["K3"]
+    n1, n2 = e["n1"], e["n2"]
+    A_n, B_n = f"{A}^{n1}", f"{B}^{n2}"
+    if law == "AND":
+        return f"{Vf}*({K1}*{K2}*{A_n}*{B_n})/(1 + {K1}*{A_n} + {K2}*{B_n} + {K1}*{K2}*{A_n}*{B_n})"
+    if law == "OR":
+        return f"{Vf}*({K1}*{A_n} + {K2}*{B_n})/(1 + {K1}*{A_n} + {K2}*{B_n})"
+    if law == "NOR":
+        return f"{Vf}*(1)/(1 + {K1}*{A_n} + {K2}*{B_n} + {K3}*{A_n}*{B_n})"
+    if law == "NAND":
+        return f"{Vf}*(1 + {K1}*{A_n} + {K2}*{B_n})/(1 + {K1}*{A_n} + {K2}*{B_n} + {K3}*{A_n}*{B_n})"
+    if law == "XOR":
+        return f"{Vf}*({K1}*{A_n} + {K2}*{B_n})/(1 + {K1}*{A_n} + {K2}*{B_n} + {K3}*{A_n}*{B_n})"
+    if law == "EQ":
+        return f"{Vf}*(1 + {K1}*{A_n}*{B_n})/(1 + {K1}*{A_n} + {K2}*{B_n} + {K3}*{A_n}*{B_n})"
 
-    for i, edge in enumerate(net["edges"]):
-        source = edge["regulator"]
-        other = edge.get("regulator2")
-        target = edge["target"]
-        law = edge["rate_law"]
-        if other is None:
-            repression = any(word in law.lower() for word in ("repress", "inhibit", "negative"))
-            graph.add_edge(source, target, kind="repression" if repression else "activation")
+def saveAntimony(inputPath, savingPath):
+    with open(inputPath) as f:
+        data = json.load(f)
+
+    network = data["best_network"]
+    genes = network["genes"]
+    edges = network["edges"]
+    y0 = network["y0"]
+    degradation_rates = network["degradation_rates"]
+    lines = ["model network"]
+    for g in genes:
+        lines.append(f"  {g} = {y0[g]};")
+    lines.append("")
+    regs_by_target = defaultdict(list)
+    for e in edges:
+        regs_by_target[e["target"]].append(e)
+    for g in genes:
+        regs = regs_by_target[g]
+        if regs:
+            terms = [build_rate_term(e) for e in regs]
+            synth_rate = " + ".join(terms)
         else:
-            gate = f"logic_gate_{i}"
-            gates[gate] = law
-            graph.add_edge(source, gate, kind="input")
-            graph.add_edge(other, gate, kind="input")
-            graph.add_edge(gate, target, kind="output")
+            synth_rate = "0"
+        lines.append(f"  J_{g}_synth: -> {g}; {synth_rate};\n")
+        lines.append(f"  J_{g}_deg: {g} -> ; {degradation_rates[g]}*{g};\n")
+    lines.append("end")
+    with open(savingPath, "w") as file:
+        file.writelines(lines)
 
-    positions = nx.circular_layout(genes)
-    if gates:
-        # Keep the gene ring fixed while arranging the gate diamonds inside it.
-        positions = nx.spring_layout(
-            graph, pos=positions, fixed=genes, seed=42, iterations=250,
-        )
-        for gate in gates:
-            x, y = positions[gate]
-            radius = (x * x + y * y) ** 0.5
-            if radius > 0.72:
-                positions[gate] *= 0.72 / radius
+def network_to_antimony(network):
+    genes = network["genes"]
+    edges = network["edges"]
+    y0 = network["y0"]
+    degradation_rates = network["degradation_rates"]
+    lines = ["model network"]
+    for g in genes:
+        lines.append(f"  {g} = {y0[g]};")
+    lines.append("")
+    regs_by_target = defaultdict(list)
+    for e in edges:
+        regs_by_target[e["target"]].append(e)
+    for g in genes:
+        regs = regs_by_target[g]
+        if regs:
+            terms = [build_rate_term(e) for e in regs]
+            synth_rate = " + ".join(terms)
+        else:
+            synth_rate = "0"
+        lines.append(f"  J_{g}_synth: -> {g}; {synth_rate};")
+        lines.append(f"  J_{g}_deg: {g} -> ; {degradation_rates[g]}*{g};")
+    lines.append("end")
+    return "\n".join(lines)
 
-    fig, ax = plt.subplots(figsize=(4.6, 4.6), facecolor="white")
-    ax.set_facecolor("white")
-    ax.set_aspect("equal", adjustable="box")
-    ax.set(xlim=(-1.25, 1.25), ylim=(-1.25, 1.25))
 
-    for source, target in dict.fromkeys(graph.edges()):
-        edges = list(graph[source][target].items())
-        reciprocal = source != target and graph.has_edge(target, source)
-        for index, (key, attributes) in enumerate(edges):
-            radius = (index - (len(edges) - 1) / 2) * 0.28
-            if reciprocal:
-                radius = 0.17 + index * 0.22
+def visualize_network(inputPath, savingPath):
+    with open(inputPath) as f:
+        data = json.load(f)
 
-            kind = attributes["kind"]
-            nx.draw_networkx_edges(
-                graph, positions, ax=ax, edgelist=[(source, target, key)],
-                node_size=680, min_source_margin=14, min_target_margin=15,
-                edge_color="#707070" if kind == "input" else "#242424",
-                style="dashed" if kind == "input" else "solid",
-                width=1.05, arrows=True, arrowsize=11,
-                arrowstyle="-[,widthB=0.42,lengthB=0" if kind == "repression" else "-|>",
-                connectionstyle=f"arc3,rad={radius}",
-            )
-
-    nx.draw_networkx_nodes(
-        graph, positions, ax=ax, nodelist=genes, node_size=680,
-        node_color="#ededed", edgecolors="#333333", linewidths=0.9,
-    )
-    nx.draw_networkx_labels(
-        graph, positions, ax=ax, labels={gene: gene for gene in genes},
-        font_size=8, font_color="#171717",
-    )
-    if gates:
-        nx.draw_networkx_nodes(
-            graph, positions, ax=ax, nodelist=list(gates), node_size=400,
-            node_shape="D", node_color="white", edgecolors="#333333", linewidths=0.9,
-        )
-        nx.draw_networkx_labels(
-            graph, positions, ax=ax, labels=gates, font_size=7, font_color="#171717",
-        )
-
-    ax.set_axis_off()
-    fig.subplots_adjust(left=0.015, right=0.985, top=0.98, bottom=0.025)
-    output = Path(output_path)
+    network = data["best_network"]
+    antimony_str = network_to_antimony(network)
+    r = te.loada(antimony_str)
+    result = r.simulate(0, 200, 400)
+    output = Path(savingPath).resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output, dpi=300, bbox_inches="tight", pad_inches=0.07, facecolor="white")
+
+    fig, ax = plt.subplots()
+    for i, name in enumerate(result.colnames[1:], start=1):
+        ax.plot(result[:, 0], result[:, i], label=name)
+
+    ax.set(xlabel="time", ylabel="expression",
+           title="Gene expression trajectories")
+    ax.legend()
+    fig.savefig(output, dpi=150, bbox_inches="tight")
     plt.close(fig)
-    print(f"Saved to {output.resolve()}")
+    print(f"Saved to {output}")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("input", nargs="?", default="/Users/krishaysingh/Documents/GeneNetworkAlgorithm/validation_runs/validation/all_gates/generationSuccess_6/success.json")
-    parser.add_argument("output", nargs="?", default="figures/figure_5a")
-    args = parser.parse_args()
-    diagram_network(args.input, args.output)
+    visualize_network("/Users/krishaysingh/Documents/GeneNetworkAlgorithm/validation_runs/validation/all_gates/generationSuccess_11/refine_success.json", "figures/figure_5.png")
+
