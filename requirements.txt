@@ -13,4 +13,5 @@ python-libnuml
 python-libsbml
 python-libsedml
 scipy
+six
 tellurium

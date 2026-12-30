@@ -45,7 +45,7 @@ def visualize_objective_figures():
 
     plt.tight_layout()
     plt.savefig(
-        "figures/figure_4.png",
+        "figures/figure_2.png",
         dpi=300,
         bbox_inches="tight"
     )
