@@ -27,7 +27,6 @@ from refineGeneration import (
 )
 from mutateGeneration import MOVE_DAMAGE
 from mutationWeights import (
-    VERSION_LABEL as MUTATION_WEIGHTS_VERSION,
     AdaptiveMutationWeights,
     build_run_summary,
 )
@@ -36,7 +35,7 @@ from visualize import visualize_network, saveAntimony
 from randomNetwork import prune_unconnected_genes
 
 
-VERSION = "1.1.1"
+VERSION = "1.5.1"
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(BASE_DIR)
 
@@ -1288,8 +1287,7 @@ def print_configuration(cfg, config_path):
         )
 
     print(
-        ".....Mutation weight optimization "
-        f"({MUTATION_WEIGHTS_VERSION}): "
+        ".....Mutation weight optimization: "
         f"{cfg['mutation_weight_optimization']}"
     )
 
