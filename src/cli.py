@@ -1111,9 +1111,6 @@ def run_evolution_trial(
 
     elapsed = time.perf_counter() - start_time
 
-    if mutation_weights is not None and not silent:
-        print(mutation_weights.format_summary())
-
     converged = best_fitness <= cfg["target"]
 
     best_network = {
@@ -1325,7 +1322,7 @@ def run_refine_only(
         cfg["refine_seed_path"]
     )
 
-    return run_refinement_attempt(
+    result = run_refinement_attempt(
         cfg=cfg,
         seed_network=seed_network,
         pool=pool,
@@ -1333,6 +1330,47 @@ def run_refine_only(
         refinement_index=0,
         silent=silent,
     )
+
+    if result["mutation_weights"] is not None:
+        write_mutation_weight_summary(
+            cfg,
+            [],
+            [
+                {
+                    "refinement": result["refinement"],
+                    "seed": result["seed"],
+                    "converged": result["converged"],
+                    "final_fitness": result["final_fitness"],
+                    "generations_used": result["generations_used"],
+                    **result["mutation_weights"],
+                }
+            ],
+        )
+
+    return result
+
+
+def write_mutation_weight_summary(cfg, trials, refinements):
+    if not trials and not refinements:
+        return
+
+    with open(
+        os.path.join(
+            cfg["results_dir"],
+            f"{cfg['prefix']}mutation_weights_summary.json",
+        ),
+        "w",
+    ) as file:
+        json.dump(
+            build_run_summary(
+                cfg["target_pattern"],
+                trials,
+                refinements,
+                carryover=cfg["mutation_weight_carryover"],
+            ),
+            file,
+            indent=2,
+        )
 
 
 def run_evolution_mode(
@@ -1428,6 +1466,12 @@ def run_evolution_mode(
                 }
             )
 
+            write_mutation_weight_summary(
+                cfg,
+                mutation_weight_trials,
+                mutation_weight_refinements,
+            )
+
         print(
             f"End of run: {trial_index+1} "
             f"[{status}] "
@@ -1498,6 +1542,12 @@ def run_evolution_mode(
                         }
                     )
 
+                    write_mutation_weight_summary(
+                        cfg,
+                        mutation_weight_trials,
+                        mutation_weight_refinements,
+                    )
+
                 if refinement_result["converged"]:
                     all_refinement_results.append(refinement_result)
 
@@ -1507,25 +1557,6 @@ def run_evolution_mode(
         trial_index += 1
 
     converged_count = success_count
-
-    if mutation_weight_trials:
-        with open(
-            os.path.join(
-                cfg["results_dir"],
-                f"{cfg['prefix']}mutation_weights_summary.json",
-            ),
-            "w",
-        ) as file:
-            json.dump(
-                build_run_summary(
-                    cfg["target_pattern"],
-                    mutation_weight_trials,
-                    mutation_weight_refinements,
-                    carryover=cfg["mutation_weight_carryover"],
-                ),
-                file,
-                indent=2,
-            )
 
     if trial_index:
         success_percentage = (

@@ -146,28 +146,6 @@ class AdaptiveMutationWeights:
             "generations": self.history,
         }
 
-    def format_summary(self):
-        lines = [
-            f"Mutation weights [{VERSION_LABEL}] "
-            "(start -> final, improved/attempted):"
-        ]
-
-        for move in sorted(
-            self.weights,
-            key=lambda m: self.weights[m],
-            reverse=True,
-        ):
-            attempts = self.attempts.get(move, 0)
-            improvements = self.improvements.get(move, 0)
-            lines.append(
-                f"  {move:<20s} "
-                f"{self.initial_weights.get(move, 0.0):.3f} -> "
-                f"{self.weights[move]:.3f}  "
-                f"({improvements}/{attempts})"
-            )
-
-        return "\n".join(lines)
-
 
 def build_run_summary(target_pattern, trials, refinements, carryover=False):
     def compact(entry):
@@ -177,8 +155,10 @@ def build_run_summary(target_pattern, trials, refinements, carryover=False):
             if key != "generations"
         }
 
+    counted = trials if trials else refinements
+
     moves = []
-    for entry in trials:
+    for entry in counted:
         for move in entry["final_weights"]:
             if move not in moves:
                 moves.append(move)
@@ -186,20 +166,20 @@ def build_run_summary(target_pattern, trials, refinements, carryover=False):
     aggregate = {
         "mean_final_weights": {
             move: round(
-                sum(entry["final_weights"].get(move, 0.0) for entry in trials)
-                / len(trials),
+                sum(entry["final_weights"].get(move, 0.0) for entry in counted)
+                / len(counted),
                 4,
             )
             for move in moves
         }
-        if trials
+        if counted
         else {},
         "total_attempts": {
-            move: sum(entry["attempts"].get(move, 0) for entry in trials)
+            move: sum(entry["attempts"].get(move, 0) for entry in counted)
             for move in moves
         },
         "total_improvements": {
-            move: sum(entry["improvements"].get(move, 0) for entry in trials)
+            move: sum(entry["improvements"].get(move, 0) for entry in counted)
             for move in moves
         },
     }
