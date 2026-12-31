@@ -1,7 +1,9 @@
-VERSION_LABEL = "v1.5"
-
-DEFAULT_LEARNING_RATE = 0.2
-DEFAULT_MIN_SHARE = 0.05
+DEFAULT_LEARNING_RATE = 0.1
+DEFAULT_MIN_SHARE = 0.10
+DEFAULT_MEMORY = 0.9
+DEFAULT_STAGNATION_GENERATIONS = 20
+DEFAULT_STAGNATION_MIX = 0.5
+DEFAULT_STAGNATION_TOLERANCE = 0.001
 
 
 class AdaptiveMutationWeights:
@@ -11,26 +13,41 @@ class AdaptiveMutationWeights:
         learning_rate=DEFAULT_LEARNING_RATE,
         min_share=DEFAULT_MIN_SHARE,
         start_weights=None,
+        memory=DEFAULT_MEMORY,
+        stagnation_generations=DEFAULT_STAGNATION_GENERATIONS,
+        stagnation_mix=DEFAULT_STAGNATION_MIX,
+        stagnation_tolerance=DEFAULT_STAGNATION_TOLERANCE,
     ):
         self.learning_rate = learning_rate
         self.min_share = min_share
+        self.memory = memory
+        self.stagnation_generations = stagnation_generations
+        self.stagnation_mix = stagnation_mix
+        self.stagnation_tolerance = stagnation_tolerance
 
         base = {
             move: 1.0 / damage
             for move, damage in move_damage.items()
         }
+        self.prior = _normalize(base)
         if start_weights:
             base = {
                 move: start_weights.get(move, weight)
                 for move, weight in base.items()
             }
-        self.weights = _normalize(base)
+        self.weights = _apply_floor(_normalize(base), self.min_share)
         self.initial_weights = dict(self.weights)
 
         self.attempts = {move: 0 for move in self.weights}
         self.improvements = {move: 0 for move in self.weights}
         self.total_reward = {move: 0.0 for move in self.weights}
+        self.recent_attempts = {move: 0.0 for move in self.weights}
+        self.recent_improvements = {move: 0.0 for move in self.weights}
         self.history = []
+
+        self.best_score = float("inf")
+        self.generations_since_best = 0
+        self.stagnation_resets = 0
 
         self._pending = []
 
@@ -55,55 +72,85 @@ class AdaptiveMutationWeights:
             self.total_reward.get(move, 0.0) + reward
         )
 
-        self._pending.append((move, reward))
+        self._pending.append((move, reward, child_score))
 
     def update(self, generation_number=None):
         if not self._pending:
             return self.weights
 
-        reward_sum = {move: 0.0 for move in self.weights}
-        reward_count = {move: 0 for move in self.weights}
-
         pending = self._pending
-
-        for move, reward in pending:
-            if move not in reward_sum:
-                reward_sum[move] = 0.0
-                reward_count[move] = 0
-            reward_sum[move] += reward
-            reward_count[move] += 1
-
         self._pending = []
 
-        generation_attempts = dict(reward_count)
-        generation_improvements = {move: 0 for move in reward_count}
-        for move, reward in pending:
-            if reward > 0:
-                generation_improvements[move] += 1
+        generation_attempts = {move: 0 for move in self.weights}
+        generation_improvements = {move: 0 for move in self.weights}
+        generation_best = float("inf")
 
-        mean_reward = {
-            move: (reward_sum[move] / reward_count[move])
-            if reward_count[move]
-            else 0.0
-            for move in reward_sum
+        for move, reward, child_score in pending:
+            generation_attempts[move] = generation_attempts.get(move, 0) + 1
+            if reward > 0:
+                generation_improvements[move] = (
+                    generation_improvements.get(move, 0) + 1
+                )
+            if child_score is not None and child_score < generation_best:
+                generation_best = child_score
+
+        for move in self.weights:
+            self.recent_attempts[move] = (
+                self.memory * self.recent_attempts[move]
+                + generation_attempts.get(move, 0)
+            )
+            self.recent_improvements[move] = (
+                self.memory * self.recent_improvements[move]
+                + generation_improvements.get(move, 0)
+            )
+
+        hit_rate = {
+            move: (self.recent_improvements[move] + 1.0)
+            / (self.recent_attempts[move] + 5.0)
+            for move in self.weights
+        }
+        mean_rate = sum(hit_rate.values()) / len(hit_rate)
+        target = _normalize(
+            {
+                move: self.prior[move] * hit_rate[move] / mean_rate
+                for move in self.weights
+            }
+        )
+
+        blended = {
+            move: (1.0 - self.learning_rate) * weight
+            + self.learning_rate * target[move]
+            for move, weight in self.weights.items()
         }
 
-        total = sum(mean_reward.values())
+        if generation_best < self.best_score * (
+            1.0 - self.stagnation_tolerance
+        ):
+            self.best_score = generation_best
+            self.generations_since_best = 0
+        else:
+            self.generations_since_best += 1
 
-        if total > 0:
-            blended = {}
+        stagnated = (
+            self.generations_since_best >= self.stagnation_generations
+        )
 
-            for move, weight in self.weights.items():
-                share = mean_reward.get(move, 0.0) / total
-                blended[move] = (
-                    (1.0 - self.learning_rate) * weight
-                    + self.learning_rate * share
-                )
+        if stagnated:
+            uniform = 1.0 / len(blended)
+            blended = {
+                move: (1.0 - self.stagnation_mix) * weight
+                + self.stagnation_mix * uniform
+                for move, weight in blended.items()
+            }
+            self.recent_attempts = {move: 0.0 for move in self.weights}
+            self.recent_improvements = {move: 0.0 for move in self.weights}
+            self.generations_since_best = 0
+            self.stagnation_resets += 1
 
-            self.weights = _apply_floor(
-                _normalize(blended),
-                self.min_share,
-            )
+        self.weights = _apply_floor(
+            _normalize(blended),
+            self.min_share,
+        )
 
         self.history.append(
             {
@@ -114,6 +161,7 @@ class AdaptiveMutationWeights:
                 },
                 "attempts": generation_attempts,
                 "improvements": generation_improvements,
+                "stagnation_reset": stagnated,
             }
         )
 
@@ -121,9 +169,11 @@ class AdaptiveMutationWeights:
 
     def summary(self):
         return {
-            "version": VERSION_LABEL,
             "learning_rate": self.learning_rate,
             "min_share": self.min_share,
+            "memory": self.memory,
+            "stagnation_generations": self.stagnation_generations,
+            "stagnation_resets": self.stagnation_resets,
             "initial_weights": {
                 move: round(weight, 4)
                 for move, weight in self.initial_weights.items()
@@ -185,7 +235,6 @@ def build_run_summary(target_pattern, trials, refinements, carryover=False):
     }
 
     return {
-        "version": VERSION_LABEL,
         "target_pattern": target_pattern,
         "carryover": carryover,
         "trials_run": len(trials),

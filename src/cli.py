@@ -27,7 +27,6 @@ from refineGeneration import (
 )
 from mutateGeneration import MOVE_DAMAGE
 from mutationWeights import (
-    VERSION_LABEL as MUTATION_WEIGHTS_VERSION,
     AdaptiveMutationWeights,
     build_run_summary,
 )
@@ -36,7 +35,7 @@ from visualize import visualize_network, saveAntimony
 from randomNetwork import prune_unconnected_genes
 
 
-VERSION = "1.1.1"
+VERSION = "1.5.3"
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(BASE_DIR)
 
@@ -82,7 +81,7 @@ DEFAULTS = {
     "extend_by": 300,
     "elite_percent": 10,
     "mutation_weight_optimization": True,
-    "mutation_weight_carryover": True,
+    "mutation_weight_carryover": False,
 
     # Refinement settings
     "refine": False,
@@ -321,7 +320,7 @@ def build_parser():
         action="store_true",
         help=(
             "Start each trial from the weights the previous trial "
-            "ended with, so they build up over the whole run (default)"
+            "ended with, so they build up over the whole run"
         ),
     )
 
@@ -329,7 +328,7 @@ def build_parser():
         "--no-carry-mutation-weights",
         dest="mutation_weight_carryover",
         action="store_false",
-        help="Start every trial from the fixed default weights",
+        help="Start every trial from the fixed default weights (default)",
     )
 
     parser.set_defaults(mutation_weight_carryover=None)
@@ -1288,8 +1287,7 @@ def print_configuration(cfg, config_path):
         )
 
     print(
-        ".....Mutation weight optimization "
-        f"({MUTATION_WEIGHTS_VERSION}): "
+        ".....Mutation weight optimization: "
         f"{cfg['mutation_weight_optimization']}"
     )
 

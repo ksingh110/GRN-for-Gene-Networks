@@ -74,7 +74,7 @@ def compute_generation_initial(genNumber, target_pattern, mp_pool=None, logic_ga
     prepared = []
 
     for i in range(N_NETWORKS):
-        net = generate_random_network(logic_gates)
+        net = generate_random_network(logic_gates, 1.25 * max(target_pattern))
         net = prune_unconnected_genes(net)
 
         prepared.append((net, i, target_pattern))
