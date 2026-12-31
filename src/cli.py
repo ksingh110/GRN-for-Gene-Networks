@@ -25,6 +25,12 @@ from refineGeneration import (
     load_seed_network,
     run_refinement,
 )
+from mutateGeneration import MOVE_DAMAGE
+from mutationWeights import (
+    VERSION_LABEL as MUTATION_WEIGHTS_VERSION,
+    AdaptiveMutationWeights,
+    build_run_summary,
+)
 from diagram import diagram_network
 from visualize import visualize_network, saveAntimony
 from randomNetwork import prune_unconnected_genes
@@ -75,6 +81,8 @@ DEFAULTS = {
     "extend_threshold": 750.0,
     "extend_by": 300,
     "elite_percent": 10,
+    "mutation_weight_optimization": True,
+    "mutation_weight_carryover": True,
 
     # Refinement settings
     "refine": False,
@@ -180,6 +188,16 @@ def load_config(path):
         cfg["elite_percent"],
     )
 
+    cfg["mutation_weight_optimization"] = section.getboolean(
+        "mutation_weight_optimization",
+        cfg["mutation_weight_optimization"],
+    )
+
+    cfg["mutation_weight_carryover"] = section.getboolean(
+        "mutation_weight_carryover",
+        cfg["mutation_weight_carryover"],
+    )
+
     cfg["refine"] = section.getboolean(
         "refine",
         cfg["refine"],
@@ -268,6 +286,53 @@ def build_parser():
         default=None,
         help="Run normal evolution or refine only an existing network",
     )
+
+    mutation_weight_group = (
+        parser.add_mutually_exclusive_group()
+    )
+
+    mutation_weight_group.add_argument(
+        "--allow-mutation-weight-optimization",
+        dest="mutation_weight_optimization",
+        action="store_true",
+        help=(
+            "Adapt the mutation type weights during a run, "
+            "based on which mutation types improve fitness "
+            "against the chosen objective (default)"
+        ),
+    )
+
+    mutation_weight_group.add_argument(
+        "--no-allow-mutation-weight-optimization",
+        dest="mutation_weight_optimization",
+        action="store_false",
+        help=(
+            "Keep the fixed 1 / MOVE_DAMAGE mutation weights"
+        ),
+    )
+
+    parser.set_defaults(mutation_weight_optimization=None)
+
+    carryover_group = parser.add_mutually_exclusive_group()
+
+    carryover_group.add_argument(
+        "--carry-mutation-weights",
+        dest="mutation_weight_carryover",
+        action="store_true",
+        help=(
+            "Start each trial from the weights the previous trial "
+            "ended with, so they build up over the whole run (default)"
+        ),
+    )
+
+    carryover_group.add_argument(
+        "--no-carry-mutation-weights",
+        dest="mutation_weight_carryover",
+        action="store_false",
+        help="Start every trial from the fixed default weights",
+    )
+
+    parser.set_defaults(mutation_weight_carryover=None)
 
     refine_group = parser.add_mutually_exclusive_group()
 
@@ -506,6 +571,16 @@ def apply_command_line_arguments(cfg, args):
     if args.elite_percent is not None:
         cfg["elite_percent"] = args.elite_percent
 
+    if args.mutation_weight_optimization is not None:
+        cfg["mutation_weight_optimization"] = (
+            args.mutation_weight_optimization
+        )
+
+    if args.mutation_weight_carryover is not None:
+        cfg["mutation_weight_carryover"] = (
+            args.mutation_weight_carryover
+        )
+
     if args.workers is not None:
         cfg["workers"] = args.workers
 
@@ -681,6 +756,16 @@ MENU_ITEMS = [
     ("Evolution extend threshold", "extend_threshold", "float"),
     ("Evolution extend by", "extend_by", "int"),
     ("Evolution elite count", "elite_percent", "int"),
+    (
+        "Allow Mutation Weight Optimization",
+        "mutation_weight_optimization",
+        "bool",
+    ),
+    (
+        "Carry Mutation Weights Across Trials",
+        "mutation_weight_carryover",
+        "bool",
+    ),
     ("Refinement fitness target", "refine_target", "float"),
     (
         "Refinement max generations",
@@ -936,10 +1021,20 @@ def run_evolution_trial(
     silent,
     nds,
     population_file,
+    start_weights=None,
 ):
     random.seed(random_seed)
 
     print(f"Seed: {random_seed}")
+
+    mutation_weights = (
+        AdaptiveMutationWeights(
+            MOVE_DAMAGE,
+            start_weights=start_weights,
+        )
+        if cfg["mutation_weight_optimization"]
+        else None
+    )
 
     data = compute_generation_initial(
         1,
@@ -969,6 +1064,7 @@ def run_evolution_trial(
             target_pattern,
             mp_pool=pool,
             logic_gates=cfg["logic_gates"],
+            mutation_weights=mutation_weights,
         )
 
         new_best = (
@@ -1014,7 +1110,12 @@ def run_evolution_trial(
         print()
 
     elapsed = time.perf_counter() - start_time
+
+    if mutation_weights is not None and not silent:
+        print(mutation_weights.format_summary())
+
     converged = best_fitness <= cfg["target"]
+
     best_network = {
         **data["networks"][0],
         **prune_unconnected_genes(data["networks"][0]),
@@ -1038,8 +1139,14 @@ def run_evolution_trial(
         "generations_used": generation_number - 1,
         "elapsed_seconds": elapsed,
         "final_fitness": best_fitness,
+        "best_gene": best_network["fitness"]["best_gene"],
         "best_network": best_network,
         "pop_history": population_history,
+        "mutation_weights": (
+            mutation_weights.summary()
+            if mutation_weights is not None
+            else None
+        ),
     }
 
 
@@ -1050,6 +1157,7 @@ def run_refinement_attempt(
     target_pattern,
     refinement_index,
     silent,
+    start_weights=None,
 ):
     random_seed = get_random_seed(cfg)
 
@@ -1078,6 +1186,10 @@ def run_refinement_attempt(
         print_every=cfg["print_every"],
         silent=silent,
         logic_gates=cfg["logic_gates"],
+        mutation_weight_optimization=cfg[
+            "mutation_weight_optimization"
+        ],
+        start_weights=start_weights,
     )
     status = (
         "success"
@@ -1111,6 +1223,7 @@ def run_refinement_attempt(
         "raw_sse": result["raw_sse"],
         "network_size": result["network_size"],
         "best_network": result["best_network"],
+        "mutation_weights": result["mutation_weights"],
     }
 
     if result["converged"]:
@@ -1126,7 +1239,7 @@ def run_refinement_attempt(
         f"Refinement [{status}] "
         f"fitness={result['final_fitness']:.3f} "
         f"raw_sse={result['raw_sse']:.3f} "
-        f"size={result['network_size']} "
+        f"edges={result['network_size']} "
         f"generations={result['generations_used']} "
         f"time={result['elapsed_seconds']:.2f}s"
     )
@@ -1177,6 +1290,17 @@ def print_configuration(cfg, config_path):
             f"{cfg['refine_seed_path']}"
         )
 
+    print(
+        ".....Mutation weight optimization "
+        f"({MUTATION_WEIGHTS_VERSION}): "
+        f"{cfg['mutation_weight_optimization']}"
+    )
+
+    print(
+        ".....Carry mutation weights across trials: "
+        f"{cfg['mutation_weight_carryover']}"
+    )
+
     if cfg["seed"] is None:
         print(".....Random seed: random per attempt")
     else:
@@ -1219,6 +1343,10 @@ def run_evolution_mode(
 ):
     all_results = []
     all_refinement_results = []
+    mutation_weight_trials = []
+    mutation_weight_refinements = []
+    carried_trial_weights = None
+    carried_refinement_weights = None
 
     success_count = 0
     trial_index = 0
@@ -1273,6 +1401,7 @@ def run_evolution_mode(
             silent=args.silent,
             nds=args.nds,
             population_file=None,
+            start_weights=carried_trial_weights,
         )
 
         status = (
@@ -1280,6 +1409,24 @@ def run_evolution_mode(
             if result["converged"]
             else "failure"
         )
+
+        if (
+            result["mutation_weights"] is not None
+            and cfg["mutation_weight_carryover"]
+        ):
+            carried_trial_weights = result["mutation_weights"]["final_weights"]
+
+        if result["mutation_weights"] is not None:
+            mutation_weight_trials.append(
+                {
+                    "trial": trial_index,
+                    "seed": random_seed,
+                    "converged": result["converged"],
+                    "final_fitness": result["final_fitness"],
+                    "generations_used": result["generations_used"],
+                    **result["mutation_weights"],
+                }
+            )
 
         print(
             f"End of run: {trial_index+1} "
@@ -1327,8 +1474,29 @@ def run_evolution_mode(
                         target_pattern=target_pattern,
                         refinement_index=success_count - 1,
                         silent=args.silent,
+                        start_weights=carried_refinement_weights,
                     )
                 )
+
+                if (
+                    refinement_result["mutation_weights"] is not None
+                    and cfg["mutation_weight_carryover"]
+                ):
+                    carried_refinement_weights = (
+                        refinement_result["mutation_weights"]["final_weights"]
+                    )
+
+                if refinement_result["mutation_weights"] is not None:
+                    mutation_weight_refinements.append(
+                        {
+                            "refinement": refinement_result["refinement"],
+                            "seed": refinement_result["seed"],
+                            "converged": refinement_result["converged"],
+                            "final_fitness": refinement_result["final_fitness"],
+                            "generations_used": refinement_result["generations_used"],
+                            **refinement_result["mutation_weights"],
+                        }
+                    )
 
                 if refinement_result["converged"]:
                     all_refinement_results.append(refinement_result)
@@ -1339,6 +1507,25 @@ def run_evolution_mode(
         trial_index += 1
 
     converged_count = success_count
+
+    if mutation_weight_trials:
+        with open(
+            os.path.join(
+                cfg["results_dir"],
+                f"{cfg['prefix']}mutation_weights_summary.json",
+            ),
+            "w",
+        ) as file:
+            json.dump(
+                build_run_summary(
+                    cfg["target_pattern"],
+                    mutation_weight_trials,
+                    mutation_weight_refinements,
+                    carryover=cfg["mutation_weight_carryover"],
+                ),
+                file,
+                indent=2,
+            )
 
     if trial_index:
         success_percentage = (
@@ -1406,6 +1593,20 @@ def main():
         cfg["random_target_min"],
         cfg["random_target_max"],
     )
+
+    with open(os.path.join(cfg["results_dir"], "summary.json"), "w") as file:
+        json.dump(
+            {
+                **cfg,
+                "config": args.config,
+                "silent": args.silent,
+                "nds": args.nds,
+                "pop": args.pop,
+                "target_pattern_values": target_pattern,
+            },
+            file,
+            indent=2,
+        )
 
     print_configuration(
         cfg,

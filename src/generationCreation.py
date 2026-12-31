@@ -112,12 +112,15 @@ def generate_children_from_rejected(
     target_pattern,
     mp_pool=None,
     logic_gates=None,
+    mutation_weights=None,
 ):
     def fitness_of(entry):
         score = entry["fitness"]["score"]
         return score if score is not None else float("inf")
 
     prepared = []
+
+    credit = []
 
     for i in range(n_children):
         a, b = random.sample(pool, 2)
@@ -130,7 +133,17 @@ def generate_children_from_rejected(
             "y0": parent["y0"],
         }
 
-        child = apply_mutation(genome, logic_gates)
+        if mutation_weights is None:
+            child = apply_mutation(genome, logic_gates)
+        else:
+            child, move = apply_mutation(
+                genome,
+                logic_gates,
+                mutation_weights=mutation_weights,
+                return_move=True,
+            )
+            credit.append((move, fitness_of(parent)))
+
         prepared.append((child, start_id + i, target_pattern))
 
     if mp_pool is not None:
@@ -141,6 +154,14 @@ def generate_children_from_rejected(
             for net, entry_id, pattern in prepared
         ]
 
+    if mutation_weights is not None:
+        for (move, parent_score), child in zip(credit, children):
+            mutation_weights.record(
+                move,
+                parent_score,
+                child["fitness"]["score"],
+            )
+
     return children
 
 def generationCreate(
@@ -150,6 +171,7 @@ def generationCreate(
     target_pattern,
     mp_pool=None,
     logic_gates=None,
+    mutation_weights=None,
 ):
     elites = compute_elite_initial(network["networks"], elite_percent)
 
@@ -169,7 +191,11 @@ def generationCreate(
         target_pattern=target_pattern,
         mp_pool=mp_pool,
         logic_gates=logic_gates,
+        mutation_weights=mutation_weights,
     )
+
+    if mutation_weights is not None:
+        mutation_weights.update(generation_number=i + 1)
 
     next_gen = elite_clones + children
 
