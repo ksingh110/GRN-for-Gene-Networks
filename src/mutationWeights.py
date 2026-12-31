@@ -155,8 +155,10 @@ def build_run_summary(target_pattern, trials, refinements, carryover=False):
             if key != "generations"
         }
 
+    counted = trials if trials else refinements
+
     moves = []
-    for entry in trials:
+    for entry in counted:
         for move in entry["final_weights"]:
             if move not in moves:
                 moves.append(move)
@@ -164,20 +166,20 @@ def build_run_summary(target_pattern, trials, refinements, carryover=False):
     aggregate = {
         "mean_final_weights": {
             move: round(
-                sum(entry["final_weights"].get(move, 0.0) for entry in trials)
-                / len(trials),
+                sum(entry["final_weights"].get(move, 0.0) for entry in counted)
+                / len(counted),
                 4,
             )
             for move in moves
         }
-        if trials
+        if counted
         else {},
         "total_attempts": {
-            move: sum(entry["attempts"].get(move, 0) for entry in trials)
+            move: sum(entry["attempts"].get(move, 0) for entry in counted)
             for move in moves
         },
         "total_improvements": {
-            move: sum(entry["improvements"].get(move, 0) for entry in trials)
+            move: sum(entry["improvements"].get(move, 0) for entry in counted)
             for move in moves
         },
     }
