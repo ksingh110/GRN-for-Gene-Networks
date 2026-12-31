@@ -1,7 +1,7 @@
 import random
 
 
-def generate_random_network(logic_gates=None):
+def generate_random_network(logic_gates=None, y0_max=30.0):
     single_input_laws = ["activation", "inhibition"]
     two_input_laws = ["AND", "OR", "NOR", "NAND", "XOR", "EQ"] if logic_gates is None else logic_gates
     rate_laws = single_input_laws + two_input_laws
@@ -11,7 +11,7 @@ def generate_random_network(logic_gates=None):
 
     genes = [f"Gene{i}" for i in range(number_genes)]
     degradation_rates = {g: round(random.uniform(0.05, 1.0), 2) for g in genes}
-    y0 = {g: round(random.uniform(0, 30), 2) for g in genes}
+    y0 = {g: round(random.uniform(0, y0_max), 2) for g in genes}
     edges = []
     gene_max = {g: 0 for g in genes}
 
