@@ -3,6 +3,7 @@ DEFAULT_MIN_SHARE = 0.10
 DEFAULT_MEMORY = 0.9
 DEFAULT_STAGNATION_GENERATIONS = 20
 DEFAULT_STAGNATION_MIX = 0.5
+DEFAULT_STAGNATION_TOLERANCE = 0.001
 
 
 class AdaptiveMutationWeights:
@@ -15,12 +16,14 @@ class AdaptiveMutationWeights:
         memory=DEFAULT_MEMORY,
         stagnation_generations=DEFAULT_STAGNATION_GENERATIONS,
         stagnation_mix=DEFAULT_STAGNATION_MIX,
+        stagnation_tolerance=DEFAULT_STAGNATION_TOLERANCE,
     ):
         self.learning_rate = learning_rate
         self.min_share = min_share
         self.memory = memory
         self.stagnation_generations = stagnation_generations
         self.stagnation_mix = stagnation_mix
+        self.stagnation_tolerance = stagnation_tolerance
 
         base = {
             move: 1.0 / damage
@@ -120,7 +123,9 @@ class AdaptiveMutationWeights:
             for move, weight in self.weights.items()
         }
 
-        if generation_best < self.best_score:
+        if generation_best < self.best_score * (
+            1.0 - self.stagnation_tolerance
+        ):
             self.best_score = generation_best
             self.generations_since_best = 0
         else:
