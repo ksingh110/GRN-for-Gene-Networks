@@ -531,9 +531,6 @@ def run_refinement(
         time.perf_counter() - start_time
     )
 
-    if mutation_weights is not None and not silent:
-        print(mutation_weights.format_summary())
-
     best_network = {
         **data["networks"][0],
         **prune_unconnected_genes(data["networks"][0]),

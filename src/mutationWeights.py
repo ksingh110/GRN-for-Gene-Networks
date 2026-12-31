@@ -146,28 +146,6 @@ class AdaptiveMutationWeights:
             "generations": self.history,
         }
 
-    def format_summary(self):
-        lines = [
-            f"Mutation weights [{VERSION_LABEL}] "
-            "(start -> final, improved/attempted):"
-        ]
-
-        for move in sorted(
-            self.weights,
-            key=lambda m: self.weights[m],
-            reverse=True,
-        ):
-            attempts = self.attempts.get(move, 0)
-            improvements = self.improvements.get(move, 0)
-            lines.append(
-                f"  {move:<20s} "
-                f"{self.initial_weights.get(move, 0.0):.3f} -> "
-                f"{self.weights[move]:.3f}  "
-                f"({improvements}/{attempts})"
-            )
-
-        return "\n".join(lines)
-
 
 def build_run_summary(target_pattern, trials, refinements, carryover=False):
     def compact(entry):

@@ -1111,9 +1111,6 @@ def run_evolution_trial(
 
     elapsed = time.perf_counter() - start_time
 
-    if mutation_weights is not None and not silent:
-        print(mutation_weights.format_summary())
-
     converged = best_fitness <= cfg["target"]
 
     best_network = {
