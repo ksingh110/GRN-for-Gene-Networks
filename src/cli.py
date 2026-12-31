@@ -1139,6 +1139,7 @@ def run_evolution_trial(
         "generations_used": generation_number - 1,
         "elapsed_seconds": elapsed,
         "final_fitness": best_fitness,
+        "best_gene": best_network["fitness"]["best_gene"],
         "best_network": best_network,
         "pop_history": population_history,
         "mutation_weights": (
@@ -1238,7 +1239,7 @@ def run_refinement_attempt(
         f"Refinement [{status}] "
         f"fitness={result['final_fitness']:.3f} "
         f"raw_sse={result['raw_sse']:.3f} "
-        f"size={result['network_size']} "
+        f"edges={result['network_size']} "
         f"generations={result['generations_used']} "
         f"time={result['elapsed_seconds']:.2f}s"
     )
@@ -1592,6 +1593,20 @@ def main():
         cfg["random_target_min"],
         cfg["random_target_max"],
     )
+
+    with open(os.path.join(cfg["results_dir"], "summary.json"), "w") as file:
+        json.dump(
+            {
+                **cfg,
+                "config": args.config,
+                "silent": args.silent,
+                "nds": args.nds,
+                "pop": args.pop,
+                "target_pattern_values": target_pattern,
+            },
+            file,
+            indent=2,
+        )
 
     print_configuration(
         cfg,

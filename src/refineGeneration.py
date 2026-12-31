@@ -512,7 +512,7 @@ def run_refinement(
                 "Refinement generation: "
                 f"{generation_number}, "
                 f"fitness: {best_fitness:.3f}, "
-                "size: "
+                "edges: "
                 f"{best_entry['fitness']['network_size']}, "
                 "raw_sse: "
                 f"{best_entry['fitness']['raw_sse']:.3f}"
