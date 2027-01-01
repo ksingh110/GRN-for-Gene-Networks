@@ -95,7 +95,7 @@ def diagram_network(input_path, output_path):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("input", nargs="?", default="/Users/krishaysingh/Documents/GeneNetworkAlgorithm/validation_runs/validation/all_gates/generationSuccess_6/success.json")
+    parser.add_argument("input", nargs="?", default=str(Path(__file__).resolve().parents[1] / "validation_runs/validation/all_gates/generationSuccess_6/success.json"))
     parser.add_argument("output", nargs="?", default="figures/figure_4a")
     args = parser.parse_args()
     diagram_network(args.input, args.output)

@@ -110,5 +110,5 @@ def visualize_network(inputPath, savingPath):
 
 
 if __name__ == "__main__":
-    visualize_network("/Users/krishaysingh/Documents/GeneNetworkAlgorithm/validation_runs/validation/all_gates/generationSuccess_11/refine_success.json", "figures/figure_5.png")
+    visualize_network(Path(__file__).resolve().parents[1] / "validation_runs/validation/all_gates/generationSuccess_11/refine_success.json", "figures/figure_5.png")
 

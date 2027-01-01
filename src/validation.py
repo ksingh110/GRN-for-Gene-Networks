@@ -12,7 +12,7 @@ EIGENVALUE_TOLERANCE = 1e-8
 ADDITIONAL_GUESSES = 8
 GUESS_TIMEOUT_SECONDS = 15
 RESULT_PREFIX = "JACOBIAN_RESULT "
-DEFAULT_INPUT = Path("/Users/krishaysingh/Documents/GeneNetworkAlgorithm/validation_runs")
+DEFAULT_INPUT = Path(__file__).resolve().parents[1] / "validation_runs"
 
 
 def eigenvalue_checks(eigenvalues):
