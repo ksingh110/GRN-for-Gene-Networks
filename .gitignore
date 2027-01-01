@@ -24,3 +24,4 @@ cpu/
 .claude/settings.local.json
 graphify-out/
 /CLAUDE.md
+/.gitattributes
