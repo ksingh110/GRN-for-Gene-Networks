@@ -18,3 +18,9 @@ validation_2
 /validation_2.zip
 cpu_experiment/
 cpu/
+
+# Local Claude Code / graphify files
+.claude/settings.json
+.claude/settings.local.json
+graphify-out/
+/CLAUDE.md
